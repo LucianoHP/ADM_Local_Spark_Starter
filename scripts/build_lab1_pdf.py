@@ -15,10 +15,14 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULT_PATH = ROOT / "reports" / "lab1_environment.json"
+EXPERIMENT_PATH = ROOT / "reports" / "lab1" / "group_count_experiment.json"
+EXPLORATION_PATH = ROOT / "reports" / "lab1" / "bike_sharing_exploration.json"
 OUTPUT_PATH = ROOT / "reports" / "lab1" / "Lab1.pdf"
 OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 result = json.loads(RESULT_PATH.read_text(encoding="utf-8"))
+experiment = json.loads(EXPERIMENT_PATH.read_text(encoding="utf-8"))
+exploration = json.loads(EXPLORATION_PATH.read_text(encoding="utf-8"))
 
 try:
     java_version = subprocess.run(
@@ -186,11 +190,53 @@ result_table.setStyle(TableStyle([
     ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
 ]))
 
+experiment_table_data = [
+    ["Cấu hình", "Số nhóm", "Dòng mỗi nhóm", "Tổng dòng"],
+    [
+        "Mặc định (% 5)",
+        str(experiment["baseline"]["group_count"]),
+        ", ".join(str(value) for value in experiment["baseline"]["rows_per_group"]),
+        str(experiment["baseline"]["total_rows"]),
+    ],
+    [
+        "Thử nghiệm (% 10)",
+        str(experiment["changed"]["group_count"]),
+        ", ".join(str(value) for value in experiment["changed"]["rows_per_group"]),
+        str(experiment["changed"]["total_rows"]),
+    ],
+]
+experiment_table = Table(
+    experiment_table_data,
+    colWidths=[55 * mm, 30 * mm, 40 * mm, 35 * mm],
+    repeatRows=1,
+)
+experiment_table.setStyle(TableStyle([
+    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F4E78")),
+    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+    ("FONTNAME", (0, 0), (-1, -1), "Arial"),
+    ("FONTNAME", (0, 0), (-1, 0), "Arial-Bold"),
+    ("ALIGN", (1, 1), (-1, -1), "CENTER"),
+    ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+    ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F7F9FC")),
+    ("TOPPADDING", (0, 0), (-1, -1), 6),
+    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+]))
+
 story += [
     result_table,
     Spacer(1, 4 * mm),
     group_table,
     Spacer(1, 4 * mm),
+    Paragraph("Thử nghiệm thay đổi số nhóm", styles["Heading2"]),
+    experiment_table,
+    Spacer(1, 2 * mm),
+    Paragraph(
+        "Sau khi đổi phép modulo từ 5 sang 10, số nhóm tăng từ 5 lên 10 và số dòng "
+        "mỗi nhóm giảm từ 2.000 xuống 1.000; tổng vẫn là 10.000. Các assert đều đạt. "
+        "Sau thử nghiệm, mã đã được khôi phục về mặc định 5 nhóm.",
+        styles["Normal"],
+    ),
+    Spacer(1, 2 * mm),
     Paragraph(
         "<b>Kết luận kiểm tra:</b> PASS. Tất cả assert trong mã nguồn đều thỏa mãn:",
         styles["Normal"],
@@ -378,6 +424,82 @@ story += [
     Paragraph(
         "Lab 1 chứng minh Spark local chạy đúng và phép phân hoạch dữ liệu hoạt động, "
         "nhưng chưa phải benchmark hiệu năng hay benchmark cluster.",
+        styles["Normal"],
+    ),
+    Paragraph("11. Khảo sát dữ liệu bằng Spark", styles["Heading1"]),
+    Paragraph(
+        f"Spark đọc {exploration['row_count']:,} dòng và {exploration['column_count']} cột "
+        "từ data/raw/hour.csv. Schema và 10 dòng mẫu đầy đủ được lưu trong "
+        "<font name='Courier'>reports/lab1/bike_sharing_exploration.json</font>.",
+        styles["Normal"],
+    ),
+]
+
+schema_data = [["Thuộc tính", "Kiểu Spark"]]
+schema_data.extend(
+    [[field["name"], field["type"]] for field in exploration["schema"]]
+)
+schema_table = Table(schema_data, colWidths=[70 * mm, 50 * mm], repeatRows=1)
+schema_table.setStyle(TableStyle([
+    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F4E78")),
+    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+    ("FONTNAME", (0, 0), (-1, -1), "Arial"),
+    ("FONTNAME", (0, 0), (-1, 0), "Arial-Bold"),
+    ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+    ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F7F9FC")),
+    ("TOPPADDING", (0, 0), (-1, -1), 3),
+    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+]))
+
+statistics_by_name = {
+    item["summary"]: item
+    for item in exploration["descriptive_statistics"]
+}
+statistics_data = [["Thống kê", *exploration["summary_columns"]]]
+for statistic in ("count", "mean", "stddev", "min", "max"):
+    values = statistics_by_name[statistic]
+    formatted_values = [
+        f"{int(float(values[column])):,}"
+        if statistic == "count"
+        else f"{float(values[column]):.4f}"
+        for column in exploration["summary_columns"]
+    ]
+    statistics_data.append([statistic, *formatted_values])
+statistics_table = Table(
+    statistics_data,
+    colWidths=[30 * mm, 35 * mm, 35 * mm, 40 * mm, 30 * mm],
+    repeatRows=1,
+)
+statistics_table.setStyle(TableStyle([
+    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F4E78")),
+    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+    ("FONTNAME", (0, 0), (-1, -1), "Arial"),
+    ("FONTNAME", (0, 0), (-1, 0), "Arial-Bold"),
+    ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
+    ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+    ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F7F9FC")),
+    ("TOPPADDING", (0, 0), (-1, -1), 5),
+    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+]))
+
+story += [
+    schema_table,
+    Spacer(1, 4 * mm),
+    Paragraph(
+        "Bảng thống kê mô tả (temp, hum, windspeed, cnt)",
+        styles["Heading2"],
+    ),
+    statistics_table,
+    Spacer(1, 3 * mm),
+    Paragraph(
+        "Kết quả cho thấy dữ liệu là bộ mô phỏng theo data/PROVENANCE.md, không phải "
+        "quan sát người dùng thật. cnt là biến mục tiêu; casual và registered không "
+        "được dùng làm đầu vào khi dự báo vì cnt = casual + registered gây rò rỉ nhãn.",
+        styles["Normal"],
+    ),
+    Paragraph(
+        "Khai báo hỗ trợ AI: AI hỗ trợ tạo script khảo sát và định dạng bằng chứng; "
+        "người nộp cần tự kiểm tra, giải thích kết quả và bổ sung thông tin cá nhân.",
         styles["Normal"],
     ),
 ]

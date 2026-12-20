@@ -12,10 +12,14 @@ from docx.shared import Cm, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULT_PATH = ROOT / "reports" / "lab1_environment.json"
+EXPERIMENT_PATH = ROOT / "reports" / "lab1" / "group_count_experiment.json"
+EXPLORATION_PATH = ROOT / "reports" / "lab1" / "bike_sharing_exploration.json"
 OUTPUT_PATH = ROOT / "reports" / "lab1" / "Lab1.docx"
 OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 result = json.loads(RESULT_PATH.read_text(encoding="utf-8"))
+experiment = json.loads(EXPERIMENT_PATH.read_text(encoding="utf-8"))
+exploration = json.loads(EXPLORATION_PATH.read_text(encoding="utf-8"))
 
 java_result = subprocess.run(
     ["java", "-version"],
@@ -157,6 +161,36 @@ for group, count in result["groups"]:
     cells = group_table.add_row().cells
     cells[0].text = str(group)
     cells[1].text = str(count)
+
+document.add_heading("Thử nghiệm thay đổi số nhóm", level=2)
+experiment_table = document.add_table(rows=1, cols=4)
+experiment_table.style = "Table Grid"
+experiment_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+for index, value in enumerate(("Cấu hình", "Số nhóm", "Dòng mỗi nhóm", "Tổng dòng")):
+    experiment_table.rows[0].cells[index].text = value
+experiment_rows = [
+    (
+        "Mặc định (% 5)",
+        experiment["baseline"]["group_count"],
+        ", ".join(str(value) for value in experiment["baseline"]["rows_per_group"]),
+        experiment["baseline"]["total_rows"],
+    ),
+    (
+        "Thử nghiệm (% 10)",
+        experiment["changed"]["group_count"],
+        ", ".join(str(value) for value in experiment["changed"]["rows_per_group"]),
+        experiment["changed"]["total_rows"],
+    ),
+]
+for row_values in experiment_rows:
+    cells = experiment_table.add_row().cells
+    for index, value in enumerate(row_values):
+        cells[index].text = str(value)
+document.add_paragraph(
+    "Đổi modulo từ 5 sang 10 làm số nhóm tăng từ 5 lên 10 và số dòng mỗi nhóm "
+    "giảm từ 2.000 xuống 1.000; tổng vẫn là 10.000. Các assert đều đạt. Sau thử "
+    "nghiệm, mã đã được khôi phục về mặc định 5 nhóm."
+)
 
 document.add_paragraph(
     "Kết luận kiểm tra: PASS. Tổng số dòng bằng 10.000, có đúng 5 nhóm "
@@ -304,6 +338,53 @@ document.add_paragraph(
 document.add_paragraph(
     "Lab 1 chứng minh Spark local chạy đúng và phép phân hoạch dữ liệu hoạt động, "
     "nhưng chưa phải benchmark hiệu năng hoặc benchmark cluster."
+)
+
+document.add_heading("11. Khảo sát dữ liệu bằng Spark", level=1)
+document.add_paragraph(
+    f"Spark đọc {exploration['row_count']:,} dòng và {exploration['column_count']} cột "
+    "từ data/raw/hour.csv. Schema và 10 dòng mẫu đầy đủ được lưu trong "
+    "reports/lab1/bike_sharing_exploration.json."
+)
+schema_table = document.add_table(rows=1, cols=2)
+schema_table.style = "Table Grid"
+schema_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+schema_table.rows[0].cells[0].text = "Thuộc tính"
+schema_table.rows[0].cells[1].text = "Kiểu Spark"
+for field in exploration["schema"]:
+    cells = schema_table.add_row().cells
+    cells[0].text = field["name"]
+    cells[1].text = field["type"]
+
+document.add_heading("Thống kê mô tả", level=2)
+statistics_by_name = {
+    item["summary"]: item
+    for item in exploration["descriptive_statistics"]
+}
+statistics_table = document.add_table(rows=1, cols=5)
+statistics_table.style = "Table Grid"
+statistics_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+for index, value in enumerate(("Thống kê", *exploration["summary_columns"])):
+    statistics_table.rows[0].cells[index].text = value
+for statistic in ("count", "mean", "stddev", "min", "max"):
+    cells = statistics_table.add_row().cells
+    cells[0].text = statistic
+    for index, column in enumerate(exploration["summary_columns"], start=1):
+        value = statistics_by_name[statistic][column]
+        cells[index].text = (
+            f"{int(float(value)):,}"
+            if statistic == "count"
+            else f"{float(value):.4f}"
+        )
+
+document.add_paragraph(
+    "Dữ liệu là bộ mô phỏng theo data/PROVENANCE.md, không phải quan sát người dùng "
+    "thật. cnt là biến mục tiêu; casual và registered không được dùng làm đầu vào "
+    "khi dự báo vì cnt = casual + registered gây rò rỉ nhãn."
+)
+document.add_paragraph(
+    "Khai báo hỗ trợ AI: AI hỗ trợ tạo script khảo sát và định dạng bằng chứng; "
+    "người nộp cần tự kiểm tra, giải thích kết quả và bổ sung thông tin cá nhân."
 )
 
 document.save(str(OUTPUT_PATH))

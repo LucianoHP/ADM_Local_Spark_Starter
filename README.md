@@ -16,6 +16,7 @@ py -3.11 -m venv .venv
 java -version
 .\.venv\Scripts\python.exe scripts\lab1_smoke.py
 .\.venv\Scripts\python.exe scripts\generate_data.py
+.\.venv\Scripts\python.exe scripts\lab1_explore.py
 .\.venv\Scripts\python.exe scripts\lab2_batch.py
 .\.venv\Scripts\python.exe scripts\lab2_query.py
 .\.venv\Scripts\python.exe scripts\lab2_stream.py
@@ -32,6 +33,7 @@ python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python scripts/lab1_smoke.py
 .venv/bin/python scripts/generate_data.py
+.venv/bin/python scripts/lab1_explore.py
 .venv/bin/python scripts/lab2_batch.py
 .venv/bin/python scripts/lab2_query.py
 .venv/bin/python scripts/lab2_stream.py
@@ -55,6 +57,8 @@ python3.11 -m venv .venv
 
 ## Kết quả kiểm tra cơ bản
 - `reports/lab1_environment.json`: Spark local; 10.000 bản ghi; 5 nhóm × 2.000.
+- `reports/lab1/group_count_experiment.json`: so sánh kiểm chứng 5 nhóm × 2.000 với 10 nhóm × 1.000; mã smoke test đã được khôi phục mặc định 5 nhóm.
+- `reports/lab1/bike_sharing_exploration.json`: schema 17 cột, 10 dòng mẫu và thống kê mô tả cho `temp`, `hum`, `windspeed`, `cnt`.
 - `reports/lab2_batch.json`: Bronze bằng số bản ghi CSV; scale_demo = 10 × Bronze.
 - `reports/lab2_stream.json`: 4 JSON files; 120 events được Spark tiếp nhận.
 - `reports/lab3_quality.json`: thống kê lỗi và số bản ghi Silver.
